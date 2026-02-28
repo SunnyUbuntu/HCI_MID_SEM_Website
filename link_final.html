@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BookHaven - Final HCI Prototype</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" />
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f8fafc; }
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        /* Separate Hover Popover CSS */
+        .popover-card { opacity: 0; visibility: hidden; transition: all 0.2s ease-in-out; }
+        .group:hover .popover-card { opacity: 1; visibility: visible; }
+        @keyframes slideUp { from { transform: translateY(100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        .toast-animate { animation: slideUp 0.3s ease-out forwards; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        const initialBooks = [
+            { id: 1, title: "Calculus: Early Transcendentals", author: "James Stewart", price: 89.99, category: "Mathematics", format: "Hardcover", stock: 12, rating: 4.8, reviewCount: 342, img: "https://images.unsplash.com/photo-1509228468518-180dd4864904?auto=format&fit=crop&w=400&q=80", features: ["1200+ Practice Problems", "Step-by-step solutions manual", "WebAssign Access Code"], description: "The premier textbook for university-level calculus.", reviews: [{user: "Alice M.", stars: 5, text: "Life saver for my engineering degree!"}, {user: "John D.", stars: 4, text: "Heavy book, but solid explanations."}] },
+            { id: 2, title: "Linear Algebra Done Right", author: "Sheldon Axler", price: 45.50, category: "Mathematics", format: "Paperback", stock: 5, rating: 4.9, reviewCount: 128, img: "https://images.unsplash.com/photo-1633613286848-e6f43bbafb84?auto=format&fit=crop&w=400&q=80", features: ["Focuses on linear mappings", "Determinants delayed to end", "Elegant mathematical proofs"], description: "A unique approach to linear algebra.", reviews: [{user: "MathNerd99", stars: 5, text: "The best abstract math book I've ever read."}, {user: "Sarah T.", stars: 5, text: "Changed how I see matrices."}] },
+            { id: 3, title: "Clean Code", author: "Robert C. Martin", price: 55.00, category: "Computer Science", format: "Paperback", stock: 45, rating: 4.7, reviewCount: 890, img: "https://images.unsplash.com/photo-1555066931-4365d14bab8c?auto=format&fit=crop&w=400&q=80", features: ["Refactoring techniques", "Naming conventions guide", "Error handling best practices"], description: "Even bad code can function. But if code isn’t clean, it will break.", reviews: [{user: "DevGuy", stars: 5, text: "Mandatory reading for all junior devs."}, {user: "CoderGal", stars: 4, text: "Principles remain solid."}] },
+            { id: 4, title: "Introduction to Algorithms", author: "Thomas H. Cormen", price: 95.00, category: "Computer Science", format: "Hardcover", stock: 2, rating: 4.6, reviewCount: 512, img: "https://images.unsplash.com/photo-1516116216624-53e697fedbea?auto=format&fit=crop&w=400&q=80", features: ["Comprehensive sorting algorithms", "Deep dive into Graph Theory", "Dynamic programming"], description: "The 'bible' of computer science algorithms.", reviews: [{user: "AlgoPro", stars: 5, text: "Heavy math, but completely worth it."}, {user: "Student01", stars: 4, text: "Very dense. Not for beginners."}] },
+            { id: 5, title: "The Design of Everyday Things", author: "Don Norman", price: 29.99, category: "Design", format: "Paperback", stock: 20, rating: 4.8, reviewCount: 430, img: "https://images.unsplash.com/photo-1618666012174-83b441c0bc76?auto=format&fit=crop&w=400&q=80", features: ["Human-centered design principles", "Psychology of everyday action", "Signifiers and affordances"], description: "The ultimate guide to human-computer interaction.", reviews: [{user: "UX_Designer", stars: 5, text: "The foundational text of our industry."}, {user: "Bob", stars: 5, text: "Made me look at doors differently."}] }
+        ];
+
+        const domainImages = {
+            "Mathematics": "https://images.unsplash.com/photo-1518133910546-b6c2fb7d79e3?auto=format&fit=crop&w=400&q=80",
+            "Computer Science": "https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&w=400&q=80",
+            "Design": "https://images.unsplash.com/photo-1561070791-2526d30994b5?auto=format&fit=crop&w=400&q=80"
+        };
+
+        function App() {
+            // Main App State
+            const [books, setBooks] = useState(initialBooks);
+            const [view, setView] = useState("home"); 
+            const [isLoggedIn, setIsLoggedIn] = useState(false);
+            const [userName, setUserName] = useState("Prof. Demo"); // Mock User Name
+            const [cart, setCart] = useState([]);
+            const [orderHistory, setOrderHistory] = useState([]);
+            const [sellHistory, setSellHistory] = useState([]);
+            
+            // HCI States
+            const [showPassword, setShowPassword] = useState(false);
+            const [toast, setToast] = useState(null); 
+            const [editingBook, setEditingBook] = useState(null); 
+            const [undoData, setUndoData] = useState(null); 
+
+            // Filters
+            const [searchQuery, setSearchQuery] = useState("");
+            const [activeCategory, setActiveCategory] = useState("All");
+            const [maxPrice, setMaxPrice] = useState(150);
+            const [formatFilter, setFormatFilter] = useState("All");
+
+            // UI Modals
+            const [showAuthModal, setShowAuthModal] = useState(false);
+            const [showSellModal, setShowSellModal] = useState(false);
+            const [showCartPanel, setShowCartPanel] = useState(false);
+            const [showCheckoutModal, setShowCheckoutModal] = useState(false);
+            const [selectedBook, setSelectedBook] = useState(null); 
+
+            const showToast = (message, type = "success") => {
+                setToast({ message, type });
+                setTimeout(() => setToast(null), 3500);
+            };
+
+            const displayedBooks = books.filter(b => {
+                const matchCat = activeCategory === "All" || b.category === activeCategory;
+                const matchSearch = b.title.toLowerCase().includes(searchQuery.toLowerCase());
+                const matchPrice = b.price <= maxPrice;
+                const matchFormat = formatFilter === "All" || b.format === formatFilter;
+                return matchCat && matchSearch && matchPrice && matchFormat;
+            });
+
+            // Cart Logic
+            const addToCart = (book) => {
+                if (!isLoggedIn) { setShowAuthModal(true); return; }
+                const existingItem = cart.find(item => item.id === book.id);
+                if (existingItem) setCart(cart.map(item => item.id === book.id ? { ...item, qty: item.qty + 1 } : item));
+                else setCart([...cart, { ...book, qty: 1 }]);
+                showToast(`Added "${book.title}" to Cart!`);
+            };
+
+            const updateQty = (id, amount) => setCart(cart.map(i => i.id === id ? { ...i, qty: Math.max(1, i.qty + amount) } : i));
+
+            const explicitRemoveFromCart = (id) => {
+                const item = cart.find(i => i.id === id);
+                setCart(cart.filter(i => i.id !== id));
+                setUndoData(item);
+                setTimeout(() => setUndoData(null), 6000);
+            };
+
+            const completeOrder = () => {
+                const newOrder = { orderId: "ORD-" + Math.floor(Math.random() * 10000), date: new Date().toLocaleDateString(), items: [...cart], total: cart.reduce((sum, item) => sum + (item.price * item.qty), 0) };
+                setOrderHistory([newOrder, ...orderHistory]);
+                setCart([]); setShowCheckoutModal(false);
+                showToast("Order Placed Successfully! View in Dashboard.");
+            };
+
+            // Selling Logic
+            const deleteListing = (id) => {
+                if(window.confirm("Are you sure you want to permanently delete this listing?")) {
+                    setSellHistory(sellHistory.filter(b => b.id !== id));
+                    setBooks(books.filter(b => b.id !== id));
+                    showToast("Listing deleted successfully.", "error");
+                }
+            };
+
+            const handleSellSubmit = (e) => {
+                e.preventDefault();
+                const updatedBook = {
+                    id: editingBook ? editingBook.id : Date.now(),
+                    title: e.target.title.value, author: userName,
+                    price: parseFloat(e.target.price.value),
+                    category: e.target.category.value, format: e.target.format.value,
+                    stock: 1, rating: 0, reviewCount: 0,
+                    img: editingBook ? editingBook.img : domainImages[e.target.category.value],
+                    features: ["User listed item", "Verified condition"],
+                    description: "Listed by user.", reviews: []
+                };
+
+                if (editingBook) {
+                    setBooks(books.map(b => b.id === updatedBook.id ? updatedBook : b));
+                    setSellHistory(sellHistory.map(b => b.id === updatedBook.id ? updatedBook : b));
+                    showToast("Listing updated successfully!");
+                } else {
+                    setBooks([updatedBook, ...books]);
+                    setSellHistory([updatedBook, ...sellHistory]);
+                    showToast("New book listed for sale!");
+                }
+                setShowSellModal(false); setEditingBook(null);
+            };
+
+            const handleLogout = () => { setIsLoggedIn(false); setView("home"); setCart([]); showToast("You have been securely logged out."); };
+
+            const renderStars = (rating) => [...Array(5)].map((_, i) => <i key={i} className={`fa-solid fa-star ${i < Math.round(rating) ? 'text-yellow-400' : 'text-gray-300'} text-xs`}></i>);
+
+            return (
+                <div className="min-h-screen flex flex-col bg-gray-50 pb-20">
+                    
+                    {/* Header */}
+                    <header className="bg-blue-700 text-white p-4 shadow-md sticky top-0 z-40 flex items-center justify-between">
+                        <div className="font-bold text-2xl flex items-center w-1/4 cursor-pointer" onClick={() => setView("home")}>
+                            <i className="fa-solid fa-book-open mr-2"></i> BookHaven
+                        </div>
+                        
+                        <div className="w-2/4 relative text-gray-900">
+                            <input type="text" placeholder="Search books by title..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} className="w-full rounded-full py-2 px-4 pl-10 focus:outline-none focus:ring-2 focus:ring-yellow-400" />
+                            <i className="fa-solid fa-search absolute left-4 top-3 text-gray-400"></i>
+                        </div>
+                        
+                        <div className="w-1/4 flex justify-end items-center space-x-6">
+                            {isLoggedIn ? (
+                                <>
+                                    <button onClick={() => setView(view === "profile" ? "home" : "profile")} className="text-white hover:text-yellow-300 font-semibold flex items-center transition" title="Profile">
+                                        <i className="fa-solid fa-chart-line text-xl mr-2"></i> Dashboard
+                                    </button>
+                                    <button onClick={handleLogout} className="text-red-200 hover:text-red-400 font-semibold flex items-center transition" title="Log Out">
+                                        <i className="fa-solid fa-arrow-right-from-bracket text-xl"></i>
+                                    </button>
+                                </>
+                            ) : (
+                                <button onClick={() => setShowAuthModal(true)} className="bg-yellow-400 text-gray-900 px-5 py-2 rounded-full font-bold hover:bg-yellow-500 transition shadow">Sign In</button>
+                            )}
+                            <button onClick={() => setShowCartPanel(true)} className="text-white hover:text-yellow-300 font-bold relative transition">
+                                <i className="fa-solid fa-shopping-cart text-xl"></i> Cart
+                                {cart.length > 0 && <span className="absolute -top-2 -right-3 bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">{cart.reduce((s, i) => s + i.qty, 0)}</span>}
+                            </button>
+                        </div>
+                    </header>
+
+                    <div className="flex max-w-7xl mx-auto w-full mt-8 gap-8 px-4">
+                        
+                        {/* ---------------- SIDEBAR (Filters & Sell Separated) ---------------- */}
+                        {view === "home" && (
+                            <aside className="w-1/4 h-fit sticky top-24 space-y-6">
+                                {/* Filter Block */}
+                                <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+                                    <div className="flex items-center gap-2 mb-6 border-b pb-4">
+                                        <i className="fa-solid fa-filter text-blue-500"></i>
+                                        <h2 className="text-xl font-bold text-gray-800">Filters</h2>
+                                    </div>
+
+                                    <h3 className="font-bold text-gray-700 mb-3 text-sm uppercase tracking-wide">Category</h3>
+                                    <div className="space-y-2 mb-6">
+                                        {["All", "Mathematics", "Computer Science", "Design"].map(cat => (
+                                            <label key={cat} className="flex items-center cursor-pointer text-gray-600 hover:text-blue-600 transition">
+                                                <input type="radio" name="category" checked={activeCategory === cat} onChange={() => setActiveCategory(cat)} className="mr-2 accent-blue-600 w-4 h-4" />
+                                                {cat}
+                                            </label>
+                                        ))}
+                                    </div>
+
+                                    <h3 className="font-bold text-gray-700 mb-3 text-sm uppercase tracking-wide">Max Price: ${maxPrice}</h3>
+                                    <div className="mb-6">
+                                        <input type="range" min="10" max="150" value={maxPrice} onChange={(e) => setMaxPrice(e.target.value)} className="w-full accent-blue-600" />
+                                        <div className="flex justify-between text-xs text-gray-400 mt-1"><span>$10</span><span>$150</span></div>
+                                    </div>
+
+                                    <h3 className="font-bold text-gray-700 mb-3 text-sm uppercase tracking-wide">Format</h3>
+                                    <div className="space-y-2">
+                                        {["All", "Hardcover", "Paperback"].map(fmt => (
+                                            <label key={fmt} className="flex items-center cursor-pointer text-gray-600 hover:text-blue-600 transition">
+                                                <input type="radio" name="format" checked={formatFilter === fmt} onChange={() => setFormatFilter(fmt)} className="mr-2 accent-blue-600 w-4 h-4" />
+                                                {fmt}
+                                            </label>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                {/* Separated, Premium "Sell" Button */}
+                                <button onClick={() => { setEditingBook(null); isLoggedIn ? setShowSellModal(true) : setShowAuthModal(true); }} className="w-full bg-gray-900 text-white py-4 rounded-xl font-bold hover:bg-black transition shadow-lg flex items-center justify-center transform hover:-translate-y-1">
+                                    <i className="fa-solid fa-tags mr-2 text-yellow-400 text-lg"></i> Sell a Book
+                                </button>
+                            </aside>
+                        )}
+
+                        {/* ---------------- MAIN STOREFRONT ---------------- */}
+                        {view === "home" && (
+                            <main className="w-3/4">
+                                <div className="mb-6 flex justify-between items-center text-gray-600 border-b pb-2">
+                                    <h1 className="text-2xl font-black text-gray-800">Available Books</h1>
+                                    <span className="text-sm bg-blue-100 text-blue-800 px-3 py-1 rounded-full font-bold">{displayedBooks.length} Results</span>
+                                </div>
+                                
+                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                    {displayedBooks.map((book, index) => (
+                                        <div key={book.id} tabIndex="0" onKeyDown={(e) => { if(e.key === 'Enter') setSelectedBook(book); }} className="group relative bg-white rounded-xl shadow-sm border border-gray-100 p-4 flex flex-col cursor-pointer transition-all hover:shadow-xl focus:outline-none focus:ring-4 focus:ring-blue-300" onClick={() => setSelectedBook(book)}>
+                                            
+                                            <div className="relative overflow-hidden rounded-md mb-4">
+                                                <img src={book.img} alt={book.title} className="w-full h-56 object-cover border transition-transform duration-300 group-hover:scale-105" />
+                                                <span className="absolute top-2 left-2 bg-gray-900/90 backdrop-blur text-white text-[10px] font-bold px-2 py-1 rounded shadow">{book.format}</span>
+                                                {book.stock < 10 && <span className="absolute top-2 right-2 bg-red-500 text-white text-[10px] font-bold px-2 py-1 rounded shadow">Only {book.stock} left!</span>}
+                                            </div>
+                                            
+                                            <div className="text-xs font-bold text-blue-600 uppercase mb-1 tracking-wider">{book.category}</div>
+                                            <h3 className="font-bold text-gray-900 leading-tight mb-1 line-clamp-2">{book.title}</h3>
+                                            <p className="text-gray-500 text-sm mb-2">{book.author}</p>
+                                            
+                                            <div className="flex items-center mb-4">
+                                                <div className="flex">{renderStars(book.rating)}</div>
+                                                <span className="text-xs text-gray-500 ml-2">({book.reviewCount})</span>
+                                            </div>
+
+                                            <div className="mt-auto flex justify-between items-center border-t border-gray-100 pt-4">
+                                                <span className="font-black text-xl text-gray-900">${parseFloat(book.price).toFixed(2)}</span>
+                                                <button onClick={(e) => { e.stopPropagation(); addToCart(book); }} className="bg-yellow-400 text-gray-900 text-sm font-bold px-5 py-2 rounded-full hover:bg-yellow-500 transition shadow-sm focus:outline-none focus:ring-2 focus:ring-yellow-600">
+                                                    <i className="fa-solid fa-plus mr-1"></i> Add
+                                                </button>
+                                            </div>
+
+                                            {/* Hover Popover */}
+                                            <div className={`absolute top-0 ${ (index + 1) % 3 === 0 ? 'right-full mr-4' : 'left-full ml-4'} w-80 bg-white shadow-2xl rounded-xl border border-gray-200 z-50 p-6 popover-card`}>
+                                                <h4 className="font-bold text-gray-900 border-b pb-2 mb-3 flex items-center"><i className="fa-solid fa-list-check text-blue-500 mr-2"></i> Key Features</h4>
+                                                <ul className="space-y-2 mb-6 text-sm text-gray-600">
+                                                    {book.features.map((feature, i) => (
+                                                        <li key={i} className="flex items-start"><i className="fa-solid fa-circle-check text-green-500 mt-1 mr-2"></i> {feature}</li>
+                                                    ))}
+                                                </ul>
+                                                {book.reviews.length > 0 && (
+                                                    <>
+                                                        <h4 className="font-bold text-gray-900 border-b pb-2 mb-3 flex items-center"><i className="fa-solid fa-comment-dots text-orange-500 mr-2"></i> Top Review</h4>
+                                                        <div className="bg-gray-50 p-3 rounded-lg border border-gray-100">
+                                                            <div className="flex mb-1">{renderStars(book.reviews[0].stars)}</div>
+                                                            <p className="text-sm italic text-gray-600 mb-2">"{book.reviews[0].text}"</p>
+                                                            <p className="text-xs font-bold text-gray-800">- {book.reviews[0].user}</p>
+                                                        </div>
+                                                    </>
+                                                )}
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </main>
+                        )}
+
+                        {/* ---------------- USER DASHBOARD ---------------- */}
+                        {view === "profile" && (
+                            <main className="w-full bg-white rounded-2xl shadow-sm border border-gray-100 p-8">
+                                <div className="flex justify-between items-center border-b pb-6 mb-8">
+                                    <div>
+                                        <h2 className="text-3xl font-black text-gray-900"><i className="fa-solid fa-chart-line text-blue-600 mr-3"></i>My Dashboard</h2>
+                                        <p className="text-gray-500 mt-1">Manage your account and view your history here.</p>
+                                    </div>
+                                    <button onClick={() => setView("home")} className="bg-gray-100 text-gray-700 px-5 py-2.5 rounded-full font-bold hover:bg-gray-200 transition"><i className="fa-solid fa-arrow-left mr-2"></i> Back to Store</button>
+                                </div>
+
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
+                                    {/* Order History */}
+                                    <div>
+                                        <h3 className="text-xl font-bold mb-6 text-gray-800 flex items-center border-b-2 border-orange-400 pb-2 w-fit"><i className="fa-solid fa-box-open mr-2 text-orange-500"></i> Purchase History</h3>
+                                        {orderHistory.length === 0 ? <div className="p-8 bg-gray-50 rounded-xl border border-dashed border-gray-200 text-center text-gray-500"><i className="fa-solid fa-receipt text-3xl mb-2 opacity-50"></i><p>No orders placed yet.</p></div> : (
+                                            <div className="space-y-4">
+                                                {orderHistory.map(order => (
+                                                    <div key={order.orderId} className="border border-gray-100 rounded-xl p-5 bg-gray-50 hover:shadow-md transition">
+                                                        <div className="flex justify-between text-sm text-gray-500 border-b border-gray-200 pb-3 mb-3">
+                                                            <span className="font-mono bg-gray-200 px-2 rounded text-gray-700">ID: {order.orderId}</span>
+                                                            <span className="font-semibold">{order.date}</span>
+                                                        </div>
+                                                        <ul className="mb-4 space-y-2">
+                                                            {order.items.map(item => <li key={item.id} className="text-gray-800 text-sm flex justify-between"><span><span className="font-bold text-blue-600 mr-2">{item.qty}x</span> {item.title}</span><span className="font-semibold">${(item.price * item.qty).toFixed(2)}</span></li>)}
+                                                        </ul>
+                                                        <div className="text-right font-black text-xl text-gray-900 border-t border-gray-200 pt-3">Total: ${order.total.toFixed(2)}</div>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    {/* Sell History */}
+                                    <div>
+                                        <div className="flex justify-between items-center mb-6 border-b-2 border-green-500 pb-2">
+                                            <h3 className="text-xl font-bold text-gray-800 flex items-center"><i className="fa-solid fa-store mr-2 text-green-500"></i> Active Listings</h3>
+                                            <button onClick={() => {setEditingBook(null); setShowSellModal(true);}} className="text-sm bg-gray-900 text-yellow-400 px-4 py-1.5 rounded-full font-bold hover:bg-black transition"><i className="fa-solid fa-plus mr-1"></i> New Listing</button>
+                                        </div>
+                                        {sellHistory.length === 0 ? <div className="p-8 bg-gray-50 rounded-xl border border-dashed border-gray-200 text-center text-gray-500"><i className="fa-solid fa-tags text-3xl mb-2 opacity-50"></i><p>You haven't listed any items.</p></div> : (
+                                            <div className="space-y-3">
+                                                {sellHistory.map(book => (
+                                                    <div key={book.id} className="flex justify-between items-center border border-gray-100 rounded-xl p-4 bg-white shadow-sm hover:shadow-md transition group">
+                                                        <div className="flex items-center gap-4">
+                                                            <img src={book.img} className="w-12 h-16 object-cover rounded shadow-sm border" alt="cover"/>
+                                                            <div>
+                                                                <h4 className="font-bold text-gray-900 text-sm line-clamp-1">{book.title}</h4>
+                                                                <div className="flex gap-2 items-center mt-1">
+                                                                    <span className="text-[10px] bg-gray-100 px-2 py-0.5 rounded text-gray-600 font-bold uppercase">{book.format}</span>
+                                                                    <span className="font-black text-green-600">${parseFloat(book.price).toFixed(2)}</span>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                        <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                            <button onClick={() => {setEditingBook(book); setShowSellModal(true);}} className="w-8 h-8 rounded-full bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white flex items-center justify-center transition" title="Edit"><i className="fa-solid fa-pen text-xs"></i></button>
+                                                            <button onClick={() => deleteListing(book.id)} className="w-8 h-8 rounded-full bg-red-50 text-red-600 hover:bg-red-600 hover:text-white flex items-center justify-center transition" title="Delete"><i className="fa-solid fa-trash text-xs"></i></button>
+                                                        </div>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                            </main>
+                        )}
+                    </div>
+
+                    {/* ---------------- MODALS & OVERLAYS ---------------- */}
+
+                    {/* Full Product Modal */}
+                    {selectedBook && (
+                        <div className="fixed inset-0 bg-gray-900/80 backdrop-blur-sm flex justify-center items-center z-50 p-6" onClick={() => setSelectedBook(null)}>
+                            <div className="bg-white rounded-3xl w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl" onClick={e => e.stopPropagation()}>
+                                <div className="p-5 bg-gray-50 border-b border-gray-200 flex justify-between items-center">
+                                    <h2 className="font-bold text-xl text-gray-800 flex items-center"><i className="fa-solid fa-circle-info text-blue-500 mr-2"></i> Product Information</h2>
+                                    <button onClick={() => setSelectedBook(null)} className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center text-gray-600 hover:bg-red-100 hover:text-red-500 transition" aria-label="Close Modal"><i className="fa-solid fa-times"></i></button>
+                                </div>
+                                <div className="flex-1 overflow-y-auto p-8 flex flex-col md:flex-row gap-12">
+                                    <div className="w-full md:w-1/3">
+                                        <img src={selectedBook.img} className="w-full rounded-2xl shadow-lg border border-gray-100" alt={selectedBook.title}/>
+                                    </div>
+                                    <div className="w-full md:w-2/3">
+                                        <div className="text-sm font-bold text-blue-600 uppercase tracking-widest mb-2">{selectedBook.category}</div>
+                                        <h1 className="text-4xl font-black text-gray-900 mb-2 leading-tight">{selectedBook.title}</h1>
+                                        <p className="text-lg text-gray-600 mb-4">Author: <span className="font-semibold text-gray-800">{selectedBook.author}</span></p>
+                                        
+                                        <div className="flex items-center gap-3 mb-6 bg-gray-50 w-fit px-4 py-2 rounded-lg border border-gray-100">
+                                            <div className="flex">{renderStars(selectedBook.rating)}</div>
+                                            <span className="font-bold text-gray-900">{selectedBook.rating} / 5</span>
+                                            <span className="text-gray-500 text-sm">({selectedBook.reviewCount} reviews)</span>
+                                        </div>
+                                        
+                                        <div className="flex items-end gap-6 mb-8">
+                                            <div className="text-5xl font-black text-gray-900">${parseFloat(selectedBook.price).toFixed(2)}</div>
+                                            <div className="bg-gray-100 px-3 py-1 rounded text-sm text-gray-600 font-bold mb-2 border border-gray-200">{selectedBook.format}</div>
+                                        </div>
+                                        
+                                        <button onClick={() => {addToCart(selectedBook); setSelectedBook(null);}} className="w-full md:w-2/3 bg-yellow-400 text-gray-900 font-black py-4 rounded-xl hover:bg-yellow-500 shadow-lg shadow-yellow-400/30 mb-10 flex items-center justify-center text-lg transition transform hover:-translate-y-1">
+                                            <i className="fa-solid fa-cart-shopping mr-3"></i> Add to Cart
+                                        </button>
+                                        
+                                        <h3 className="font-bold text-xl mb-4 text-gray-900 border-b pb-2">What's Included</h3>
+                                        <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-10 text-gray-700">
+                                            {selectedBook.features.map((f, i) => <li key={i} className="flex items-center bg-gray-50 px-3 py-2 rounded-lg border border-gray-100"><i className="fa-solid fa-check text-green-500 mr-3"></i> {f}</li>)}
+                                        </ul>
+                                        
+                                        <h3 className="font-bold text-xl mb-4 text-gray-900 border-b pb-2">User Reviews</h3>
+                                        <div className="space-y-4">
+                                            {selectedBook.reviews.length === 0 ? <p className="text-gray-500 italic">No reviews yet.</p> : selectedBook.reviews.map((rev, idx) => (
+                                                <div key={idx} className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm">
+                                                    <div className="flex items-center justify-between mb-3">
+                                                        <span className="font-bold text-gray-900 flex items-center"><div className="w-8 h-8 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center mr-2"><i className="fa-solid fa-user text-xs"></i></div>{rev.user}</span>
+                                                        <div className="flex bg-gray-50 px-2 py-1 rounded">{renderStars(rev.stars)}</div>
+                                                    </div>
+                                                    <p className="text-gray-600 italic">"{rev.text}"</p>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Auth Modal (With Explicit Demo Credentials displayed) */}
+                    {showAuthModal && (
+                        <div className="fixed inset-0 bg-gray-900/70 backdrop-blur-sm flex justify-center items-center z-50 p-4">
+                            <div className="bg-white rounded-3xl p-8 w-full max-w-md relative shadow-2xl">
+                                <button onClick={() => setShowAuthModal(false)} className="absolute top-5 right-5 text-gray-400 hover:text-gray-900 text-xl transition"><i className="fa-solid fa-times"></i></button>
+                                
+                                <div className="text-center mb-6">
+                                    <div className="w-16 h-16 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl shadow-inner"><i className="fa-solid fa-shield-halved"></i></div>
+                                    <h2 className="text-2xl font-black text-gray-900">Sign In</h2>
+                                </div>
+
+                                {/* EXPLICIT DEMO CREDENTIALS FOR PROFESSOR */}
+                                <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-4 mb-6 shadow-sm">
+                                    <p className="text-xs font-bold text-yellow-800 uppercase tracking-wider mb-2 flex items-center"><i className="fa-solid fa-info-circle mr-1"></i> Demo Evaluation Credentials</p>
+                                    <p className="text-sm text-yellow-900">Email: <strong className="font-mono bg-white px-1 rounded border border-yellow-300">demo@bookhaven.com</strong></p>
+                                    <p className="text-sm text-yellow-900 mt-1">Pass: <strong className="font-mono bg-white px-1 rounded border border-yellow-300">password123</strong></p>
+                                </div>
+
+                                <form onSubmit={(e) => { e.preventDefault(); setIsLoggedIn(true); setShowAuthModal(false); showToast(`Welcome back, ${userName}!`); }}>
+                                    <div className="mb-4">
+                                        <label className="block text-xs font-bold text-gray-500 uppercase tracking-wide mb-2">Email Address</label>
+                                        <input type="email" defaultValue="demo@bookhaven.com" required className="w-full bg-gray-50 border border-gray-200 rounded-xl py-3 px-4 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none transition" />
+                                    </div>
+                                    <div className="mb-8 relative">
+                                        <label className="block text-xs font-bold text-gray-500 uppercase tracking-wide mb-2">Password</label>
+                                        <input type={showPassword ? "text" : "password"} defaultValue="password123" required className="w-full bg-gray-50 border border-gray-200 rounded-xl py-3 px-4 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none transition" />
+                                        <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-4 top-[34px] text-gray-400 hover:text-gray-700 transition">
+                                            <i className={`fa-solid ${showPassword ? 'fa-eye-slash' : 'fa-eye'}`}></i>
+                                        </button>
+                                    </div>
+                                    <button type="submit" className="w-full bg-blue-600 text-white font-black py-4 rounded-xl hover:bg-blue-700 transition shadow-lg shadow-blue-600/30">Secure Login</button>
+                                </form>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Sell/Edit Modal (WITH REQUIRED ASTERISKS) */}
+                    {showSellModal && (
+                        <div className="fixed inset-0 bg-gray-900/70 backdrop-blur-sm flex justify-center items-center z-50 p-4">
+                            <div className="bg-white rounded-3xl p-8 w-full max-w-md relative shadow-2xl border-t-8 border-gray-900">
+                                <button onClick={() => {setShowSellModal(false); setEditingBook(null);}} className="absolute top-5 right-5 text-gray-400 hover:text-gray-900 text-xl"><i className="fa-solid fa-times"></i></button>
+                                <h2 className="text-2xl font-black mb-6 text-gray-900 flex items-center"><i className="fa-solid fa-tags text-yellow-500 mr-3 text-3xl"></i>{editingBook ? "Edit Your Listing" : "Sell a Book"}</h2>
+                                <form onSubmit={handleSellSubmit}>
+                                    <div className="mb-4">
+                                        <label className="block text-xs font-bold text-gray-500 uppercase tracking-wide mb-2">Book Title <span className="text-red-500">*</span></label>
+                                        <input name="title" type="text" defaultValue={editingBook?.title} required className="w-full bg-gray-50 border border-gray-200 rounded-xl py-3 px-4 focus:ring-2 focus:ring-gray-900 outline-none" />
+                                    </div>
+                                    <div className="mb-4">
+                                        <label className="block text-xs font-bold text-gray-500 uppercase tracking-wide mb-2">Category <span className="text-red-500">*</span></label>
+                                        <select name="category" defaultValue={editingBook?.category || "Mathematics"} required className="w-full bg-gray-50 border border-gray-200 rounded-xl py-3 px-4 focus:ring-2 focus:ring-gray-900 outline-none">
+                                            <option value="Mathematics">Mathematics</option><option value="Computer Science">Computer Science</option><option value="Design">Design</option>
+                                        </select>
+                                    </div>
+                                    <div className="flex gap-4 mb-8">
+                                        <div className="w-1/2">
+                                            <label className="block text-xs font-bold text-gray-500 uppercase tracking-wide mb-2">Format <span className="text-red-500">*</span></label>
+                                            <select name="format" defaultValue={editingBook?.format || "Paperback"} required className="w-full bg-gray-50 border border-gray-200 rounded-xl py-3 px-4 outline-none"><option>Paperback</option><option>Hardcover</option></select>
+                                        </div>
+                                        <div className="w-1/2">
+                                            <label className="block text-xs font-bold text-gray-500 uppercase tracking-wide mb-2">Price ($) <span className="text-red-500">*</span></label>
+                                            <input name="price" type="number" step="0.01" defaultValue={editingBook?.price} required className="w-full bg-gray-50 border border-gray-200 rounded-xl py-3 px-4 focus:ring-2 focus:ring-gray-900 outline-none" />
+                                        </div>
+                                    </div>
+                                    <button type="submit" className="w-full bg-gray-900 text-white font-black py-4 rounded-xl hover:bg-black transition shadow-lg shadow-gray-900/30">{editingBook ? "Update Details" : "Publish to Store"}</button>
+                                </form>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Cart Sidebar */}
+                    {showCartPanel && <div className="fixed inset-0 bg-gray-900/40 backdrop-blur-sm z-40 transition-opacity" onClick={() => setShowCartPanel(false)}></div>}
+                    <div className={`fixed top-0 right-0 h-full w-full sm:w-[400px] bg-white shadow-2xl z-50 transform transition-transform duration-300 ease-in-out ${showCartPanel ? 'translate-x-0' : 'translate-x-full'} flex flex-col`}>
+                        <div className="p-6 bg-white border-b flex justify-between items-center">
+                            <h2 className="text-2xl font-black text-gray-900 flex items-center"><i className="fa-solid fa-cart-shopping text-blue-600 mr-3"></i> Your Cart</h2>
+                            <button onClick={() => setShowCartPanel(false)} className="w-8 h-8 rounded-full bg-gray-100 text-gray-500 hover:bg-gray-200 hover:text-gray-900 flex items-center justify-center transition"><i className="fa-solid fa-times"></i></button>
+                        </div>
+                        <div className="flex-1 overflow-y-auto p-6">
+                            {cart.length === 0 ? <div className="text-center text-gray-400 mt-20"><i className="fa-solid fa-basket-shopping text-6xl mb-4 opacity-20"></i><p className="text-lg font-semibold">Your cart is empty.</p></div> : cart.map(item => (
+                                <div key={item.id} className="flex gap-5 border border-gray-100 bg-gray-50 rounded-2xl p-4 mb-4 relative group hover:shadow-md transition">
+                                    <img src={item.img} className="w-20 h-24 object-cover rounded-xl shadow-sm border border-gray-200" alt="cover" />
+                                    <div className="flex-1 py-1">
+                                        <h4 className="font-bold text-gray-900 text-sm leading-tight pr-6 mb-1">{item.title}</h4>
+                                        <div className="text-[10px] font-bold text-gray-500 uppercase bg-gray-200 px-2 py-0.5 rounded w-fit mb-2">{item.format}</div>
+                                        <div className="flex justify-between items-center">
+                                            <div className="text-blue-600 font-black text-lg">${parseFloat(item.price).toFixed(2)}</div>
+                                            <div className="flex items-center bg-white border border-gray-200 rounded-lg shadow-sm">
+                                                <button onClick={() => updateQty(item.id, -1)} className="px-3 py-1 text-gray-500 hover:text-gray-900 font-bold">-</button>
+                                                <span className="font-bold text-sm w-4 text-center">{item.qty}</span>
+                                                <button onClick={() => updateQty(item.id, 1)} className="px-3 py-1 text-gray-500 hover:text-gray-900 font-bold">+</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    {/* Explicit Delete */}
+                                    <button onClick={() => explicitRemoveFromCart(item.id)} className="absolute top-2 right-2 w-8 h-8 rounded-full bg-white border border-gray-100 text-gray-400 hover:text-red-500 hover:border-red-100 shadow-sm flex items-center justify-center transition"><i className="fa-solid fa-trash text-xs"></i></button>
+                                </div>
+                            ))}
+                        </div>
+                        {cart.length > 0 && (
+                            <div className="p-6 bg-white border-t shadow-[0_-10px_15px_-3px_rgba(0,0,0,0.05)]">
+                                <div className="flex justify-between items-center mb-6">
+                                    <span className="font-bold text-gray-500 uppercase tracking-wide text-sm">Estimated Total</span>
+                                    <span className="font-black text-3xl text-gray-900">${cart.reduce((s, i) => s + (i.price * i.qty), 0).toFixed(2)}</span>
+                                </div>
+                                <button onClick={() => { setShowCartPanel(false); setShowCheckoutModal(true); }} className="w-full bg-blue-600 text-white font-black py-4 rounded-xl hover:bg-blue-700 transition shadow-lg shadow-blue-600/30 text-lg">Proceed to Checkout</button>
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Checkout Modal */}
+                    {showCheckoutModal && (
+                        <div className="fixed inset-0 bg-gray-900/70 backdrop-blur-sm flex justify-center items-center z-50 p-4">
+                            <div className="bg-white rounded-3xl p-8 w-full max-w-md relative shadow-2xl">
+                                <button onClick={() => setShowCheckoutModal(false)} className="absolute top-5 right-5 text-gray-400 hover:text-gray-900 text-xl"><i className="fa-solid fa-times"></i></button>
+                                <div className="text-center mb-6">
+                                    <div className="w-16 h-16 bg-orange-100 text-orange-500 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl"><i className="fa-solid fa-credit-card"></i></div>
+                                    <h2 className="text-2xl font-black text-gray-900">Finalize Order</h2>
+                                </div>
+                                <form onSubmit={(e) => { e.preventDefault(); completeOrder(); }}>
+                                    <div className="mb-6">
+                                        <label className="block text-xs font-bold text-gray-500 uppercase tracking-wide mb-2">Shipping Address <span className="text-red-500">*</span></label>
+                                        <textarea required defaultValue="123 University Drive, CompSci Building" className="w-full bg-gray-50 border border-gray-200 rounded-xl py-3 px-4 focus:ring-2 focus:ring-blue-500 outline-none h-24 resize-none"></textarea>
+                                    </div>
+                                    <button type="submit" className="w-full bg-orange-500 text-white font-black py-4 rounded-xl hover:bg-orange-600 transition shadow-lg shadow-orange-500/30 text-lg flex justify-between items-center px-6">
+                                        <span>Pay Now</span>
+                                        <span>${cart.reduce((s, i) => s + (i.price * i.qty), 0).toFixed(2)}</span>
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* UI Toast System */}
+                    {toast && (
+                        <div className="fixed bottom-6 right-6 bg-gray-900 text-white px-6 py-4 rounded-2xl shadow-2xl flex items-center z-[60] toast-animate border border-gray-700">
+                            <i className={`fa-solid ${toast.type === 'error' ? 'fa-triangle-exclamation text-red-400' : 'fa-circle-check text-green-400'} mr-3 text-xl`}></i>
+                            <span className="font-semibold">{toast.message}</span>
+                        </div>
+                    )}
+
+                    {/* Error Recovery Toast (Undo Cart Delete) */}
+                    {undoData && (
+                        <div className="fixed bottom-6 left-6 bg-gray-900 text-white px-6 py-4 rounded-2xl shadow-2xl flex items-center gap-4 z-[60] toast-animate border-l-4 border-yellow-400">
+                            <span>Removed <strong>{undoData.title}</strong></span>
+                            <button onClick={() => { setCart([...cart, { ...undoData }]); setUndoData(null); }} className="bg-white/10 hover:bg-white/20 text-yellow-400 font-bold px-4 py-2 rounded-lg transition text-sm">UNDO</button>
+                        </div>
+                    )}
+
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
